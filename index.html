@@ -5,12 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Expedição Amazônia</title>
 
-<!-- PeerJS (conexão direta entre navegadores). Se o primeiro CDN falhar, tenta o segundo. -->
+<!-- PeerJS (conexão direta entre navegadores com fallback de CDN) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>window.Peer || document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>')</script>
 
 <style>
-  /* ================= ESTILO DA INTERFACE ================= */
   :root { --ouro:#ffd84d; --verde:#3cbf4f; --escuro:#0e2816; }
   * { box-sizing:border-box; margin:0; padding:0; }
   html, body {
@@ -18,83 +17,111 @@
     font-family:"Trebuchet MS", Verdana, sans-serif;
     touch-action:none; user-select:none; -webkit-user-select:none;
   }
-  input { user-select:text; -webkit-user-select:text; }
+  input, select { user-select:text; -webkit-user-select:text; }
   canvas#game { position:fixed; inset:0; width:100%; height:100%; display:block; }
   .hidden { display:none !important; }
 
-  /* Telas sobrepostas (menu, sala de espera, fim de jogo) */
   .overlay {
-    position:fixed; inset:0; z-index:10; padding:14px;
+    position:fixed; inset:0; z-index:10; padding:12px;
     display:flex; align-items:center; justify-content:center;
-    background:rgba(6,26,12,.55);
+    background:rgba(4,20,9,.72); backdrop-filter:blur(3px); overflow-y:auto;
   }
   .panel {
-    width:100%; max-width:440px; text-align:center;
-    background:rgba(14,40,22,.94); border:2px solid #5fd36b; border-radius:18px;
-    padding:22px 22px 18px; box-shadow:0 10px 40px rgba(0,0,0,.55);
+    width:100%; max-width:460px; text-align:center;
+    background:rgba(14,40,22,.96); border:2px solid #5fd36b; border-radius:20px;
+    padding:20px 20px 16px; box-shadow:0 12px 45px rgba(0,0,0,.65);
+    max-height:95vh; overflow-y:auto;
   }
-  h1 { font-size:clamp(26px,6vw,36px); color:var(--ouro); text-shadow:0 3px 0 #7a4b00; letter-spacing:1px; }
-  h2 { font-size:22px; color:var(--ouro); margin-bottom:6px; }
-  .sub { opacity:.85; font-size:14px; margin:6px 0 14px; line-height:1.45; }
-  input[type=text] {
-    width:100%; padding:11px 12px; margin:5px 0; border-radius:10px; border:2px solid #2e6b3a;
-    background:#0b1f11; color:#fff; font-size:16px; text-align:center; outline:none;
+  h1 { font-size:clamp(24px,6vw,34px); color:var(--ouro); text-shadow:0 3px 0 #7a4b00; letter-spacing:1px; }
+  h2 { font-size:22px; color:var(--ouro); margin-bottom:4px; }
+  .sub { opacity:.9; font-size:14px; margin:6px 0 12px; line-height:1.45; }
+  input[type=text], select {
+    width:100%; padding:10px 12px; margin:5px 0; border-radius:10px; border:2px solid #2e6b3a;
+    background:#0b1f11; color:#fff; font-size:15px; text-align:center; outline:none;
   }
-  input[type=text]:focus { border-color:var(--ouro); }
+  input[type=text]:focus, select:focus { border-color:var(--ouro); }
   .btn {
-    width:100%; margin:6px 0; padding:12px; font-size:17px; font-weight:bold; cursor:pointer;
+    width:100%; margin:5px 0; padding:11px 12px; font-size:16px; font-weight:bold; cursor:pointer;
     border-radius:12px; border:none; color:#0b2a12; background:linear-gradient(#6ee27c,#32b546);
-    box-shadow:0 4px 0 #1b7a2b; transition:transform .08s;
+    box-shadow:0 4px 0 #1b7a2b; transition:transform .08s, filter .15s;
   }
+  .btn:hover { filter:brightness(1.05); }
   .btn:active { transform:translateY(3px); box-shadow:0 1px 0 #1b7a2b; }
   .btn.gold { background:linear-gradient(#ffe27a,#ffb82e); box-shadow:0 4px 0 #a86f00; }
+  .btn.blue { background:linear-gradient(#7cc6ff,#3a86ff); color:#fff; box-shadow:0 4px 0 #1b4b9c; }
   .btn.ghost { background:transparent; color:#bfe9c6; border:2px solid #3f8a4c; box-shadow:none; font-size:14px; padding:8px; }
-  .row { display:flex; gap:8px; } .row > * { flex:1; }
-  .sep { margin:12px 0 4px; opacity:.6; font-size:13px; }
-  .msg { min-height:18px; margin-top:6px; color:#ffb4a8; font-size:14px; }
+  .row { display:flex; gap:8px; align-items:center; } .row > * { flex:1; }
+  .sep { margin:10px 0 4px; opacity:.65; font-size:13px; }
+  .msg { min-height:18px; margin-top:6px; color:#ffb4a8; font-size:13px; line-height:1.35; }
   .code {
-    font-size:clamp(34px,10vw,50px); letter-spacing:8px; font-weight:bold; color:var(--ouro);
-    background:#0b1f11; border:2px dashed #5fd36b; border-radius:12px; padding:6px 0 6px 8px; margin:8px 0;
+    font-size:clamp(30px,9vw,44px); letter-spacing:8px; font-weight:bold; color:var(--ouro);
+    background:#0b1f11; border:2px dashed #5fd36b; border-radius:12px; padding:5px 0 5px 8px; margin:6px 0;
   }
-  #roster { list-style:none; margin:10px 0; text-align:left; }
-  #roster li { padding:5px 8px; border-radius:8px; background:rgba(255,255,255,.07); margin:4px 0; font-size:15px; }
+  #roster { list-style:none; margin:8px 0; text-align:left; }
+  #roster li { padding:5px 8px; border-radius:8px; background:rgba(255,255,255,.07); margin:4px 0; font-size:14px; }
   #roster i { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px; vertical-align:middle; border:2px solid #fff; }
-  .note { font-size:12px; opacity:.7; margin-top:8px; line-height:1.4; }
+  .guide { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:10px 0; text-align:center; }
+  .guide div { background:rgba(255,255,255,.06); border:1px solid rgba(95,211,107,.3); border-radius:10px; padding:7px 5px; font-size:11.5px; line-height:1.3; }
+  .guide b { display:block; font-size:18px; margin-bottom:2px; }
+  .record { font-size:12.5px; color:var(--ouro); margin-top:4px; }
+  .statsBox { background:rgba(0,0,0,.35); border-radius:12px; padding:10px; margin:10px 0; text-align:left; font-size:14px; line-height:1.6; }
 
   /* HUD durante o jogo */
-  #hud { position:fixed; top:8px; left:8px; right:8px; z-index:5; display:flex; justify-content:space-between; align-items:flex-start; gap:6px; pointer-events:none; }
+  #hud { position:fixed; top:8px; left:8px; right:8px; z-index:5; display:flex; justify-content:space-between; align-items:flex-start; gap:6px; pointer-events:none; flex-wrap:wrap; }
   .pill {
-    background:rgba(10,30,16,.78); border:2px solid #4fbf5c; border-radius:999px;
-    padding:6px 12px; font-size:15px; display:flex; align-items:center; gap:7px; white-space:nowrap;
+    background:rgba(10,30,16,.84); border:2px solid #4fbf5c; border-radius:999px;
+    padding:5px 11px; font-size:14px; display:flex; align-items:center; gap:6px; white-space:nowrap;
   }
-  .pill.big { font-size:22px; font-weight:bold; }
+  .pill.big { font-size:20px; font-weight:bold; }
   .pill.low { border-color:#ff5a4a; color:#ff9a8f; animation:pisca .6s infinite alternate; }
+  .pill.btnPill { pointer-events:auto; cursor:pointer; }
   @keyframes pisca { to { background:rgba(120,20,10,.85); } }
-  #relDots span { display:inline-block; width:14px; height:14px; margin:0 2px; transform:rotate(45deg); background:#3a4a3e; border:2px solid #667; }
+  #relDots span { display:inline-block; width:12px; height:12px; margin:0 2px; transform:rotate(45deg); background:#3a4a3e; border:2px solid #667; }
   #relDots span.on { background:#ffcc33; border-color:#fff3b0; box-shadow:0 0 8px #ffcc33; }
+
+  /* Barras de status (Energia + Buffs ativos) */
+  #statusBars { position:fixed; top:52px; left:10px; z-index:5; display:flex; flex-direction:column; gap:5px; pointer-events:none; }
+  .barWrap { width:140px; height:12px; background:rgba(0,0,0,.65); border:1.5px solid #4fbf5c; border-radius:99px; overflow:hidden; position:relative; }
+  .barFill { height:100%; background:linear-gradient(90deg,#32b546,#8ef57a); width:100%; transition:width .08s; }
+  .barLabel { position:absolute; inset:0; font-size:9.5px; font-weight:bold; text-align:center; line-height:10px; text-shadow:0 1px 2px #000; }
+  #buffs { display:flex; gap:5px; font-size:12px; }
+  .buffTag { background:rgba(10,30,16,.85); border:1.5px solid var(--ouro); border-radius:8px; padding:2px 7px; color:var(--ouro); font-weight:bold; }
+
   #toast {
-    position:fixed; top:64px; left:50%; transform:translateX(-50%); z-index:6; max-width:90vw; text-align:center;
-    background:rgba(0,0,0,.72); border:2px solid var(--ouro); border-radius:12px; padding:8px 16px; font-size:16px;
+    position:fixed; top:62px; left:50%; transform:translateX(-50%); z-index:6; max-width:90vw; text-align:center;
+    background:rgba(0,0,0,.82); border:2px solid var(--ouro); border-radius:12px; padding:8px 16px; font-size:15px;
     pointer-events:none; opacity:0; transition:opacity .25s;
   }
   #toast.show { opacity:1; }
   #prompt {
     position:fixed; bottom:118px; left:50%; transform:translateX(-50%); z-index:5; pointer-events:none;
-    background:rgba(0,0,0,.65); border-radius:10px; padding:6px 14px; font-size:15px;
+    background:rgba(0,0,0,.76); border:1px solid rgba(255,255,255,.25); border-radius:10px; padding:6px 14px; font-size:14px; white-space:nowrap;
   }
   #bottom { position:fixed; left:0; right:0; bottom:0; z-index:5; padding:8px; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
-  #emojis { display:flex; gap:6px; pointer-events:auto; }
-  #emojis button { font-size:22px; width:44px; height:40px; border-radius:10px; border:2px solid #4fbf5c; background:rgba(10,30,16,.8); cursor:pointer; }
-  #chatInput { pointer-events:auto; width:min(420px,92vw); padding:8px 12px; border-radius:10px; border:2px solid #4fbf5c; background:rgba(10,30,16,.8); color:#fff; font-size:14px; outline:none; }
-  .hint { font-size:12px; opacity:.75; text-shadow:0 1px 2px #000; text-align:center; }
+  #emojis { display:flex; gap:5px; pointer-events:auto; flex-wrap:wrap; justify-content:center; }
+  #emojis button { font-size:20px; width:42px; height:38px; border-radius:10px; border:2px solid #4fbf5c; background:rgba(10,30,16,.85); cursor:pointer; }
+  #chatInput { pointer-events:auto; width:min(400px,88vw); padding:8px 12px; border-radius:10px; border:2px solid #4fbf5c; background:rgba(10,30,16,.85); color:#fff; font-size:14px; outline:none; }
+  .hint { font-size:12px; opacity:.82; text-shadow:0 1px 2px #000; text-align:center; }
   #chatlog { position:fixed; left:10px; bottom:128px; z-index:5; font-size:13px; pointer-events:none; max-width:60vw; }
-  #chatlog div { background:rgba(0,0,0,.55); border-radius:8px; padding:3px 8px; margin-top:3px; width:fit-content; max-width:100%; word-break:break-word; }
-  #mini { position:fixed; right:8px; bottom:8px; z-index:5; width:150px; height:100px; border:2px solid #4fbf5c; border-radius:8px; background:#14301a; opacity:.92; pointer-events:none; }
-  #btnAct {
-    position:fixed; right:14px; bottom:120px; z-index:6; width:78px; height:78px; border-radius:50%;
-    font-size:32px; border:3px solid #fff3b0; background:rgba(255,184,46,.85); color:#fff; display:none; touch-action:manipulation;
+  #chatlog div { background:rgba(0,0,0,.62); border-radius:8px; padding:3px 8px; margin-top:3px; width:fit-content; max-width:100%; word-break:break-word; }
+  #mini { position:fixed; right:8px; bottom:8px; z-index:5; width:146px; height:98px; border:2px solid #4fbf5c; border-radius:8px; background:#14301a; opacity:.92; pointer-events:none; }
+
+  /* Botões de toque (Celular/Tablet) */
+  #touchBtns { position:fixed; right:14px; bottom:114px; z-index:6; display:none; flex-direction:column; gap:10px; }
+  .tBtn {
+    width:68px; height:68px; border-radius:50%; font-size:28px;
+    border:3px solid #fff3b0; background:rgba(255,184,46,.9); color:#fff;
+    touch-action:manipulation; box-shadow:0 4px 12px rgba(0,0,0,.45);
   }
-  @media (max-width:640px) { #mini { width:110px; height:74px; } .hint { display:none; } #chatlog { bottom:105px; } #prompt { bottom:100px; } }
+  .tBtn.sprint { width:56px; height:56px; font-size:22px; background:rgba(60,191,79,.9); border-color:#d8ffe0; align-self:flex-end; }
+  .tBtn.sprint.active { background:#ffd84d; color:#0b2a12; transform:scale(0.95); }
+
+  @media (max-width:680px) {
+    #mini { width:100px; height:68px; top:52px; bottom:auto; }
+    .hint { display:none; }
+    #chatlog { bottom:98px; }
+    #prompt { bottom:95px; }
+  }
 </style>
 </head>
 <body>
@@ -104,18 +131,31 @@
 <div id="hud" class="hidden">
   <div class="pill"><span>🏺</span><span id="relDots"></span><b id="relText">0/5</b></div>
   <div class="pill big" id="timePill"><span id="sky">☀️</span><b id="timeText">06:00</b></div>
-  <div class="pill"><span>Sala <b id="roomText">-----</b></span><span id="plyText">1 👥</span></div>
+  <div class="row" style="flex:0; gap:5px;">
+    <div class="pill"><span><b id="roomText">-----</b></span><span id="plyText">1 👥</span></div>
+    <button class="pill btnPill" id="btnMute" title="Ativar/Desativar Som">🔊</button>
+    <button class="pill btnPill" id="btnExitHud" title="Sair da partida">🚪</button>
+  </div>
 </div>
+
+<div id="statusBars" class="hidden">
+  <div class="barWrap"><div class="barFill" id="stamFill"></div><div class="barLabel">⚡ ENERGIA</div></div>
+  <div id="buffs"></div>
+</div>
+
 <div id="toast"></div>
 <div id="prompt" class="hidden"></div>
 <div id="chatlog"></div>
 <div id="bottom" class="hidden">
   <div id="emojis"></div>
   <input id="chatInput" type="text" maxlength="60" placeholder="Enter = falar com o grupo" autocomplete="off">
-  <div class="hint">WASD / Setas: mover &nbsp;•&nbsp; Espaço: pegar/soltar relíquia &nbsp;•&nbsp; Enter: chat &nbsp;•&nbsp; 1–6: emojis</div>
+  <div class="hint">WASD / Setas: mover &nbsp;•&nbsp; Shift: correr &nbsp;•&nbsp; Espaço: pegar/soltar &nbsp;•&nbsp; 1–6: emojis</div>
 </div>
 <canvas id="mini" width="300" height="200" class="hidden"></canvas>
-<button id="btnAct">✋</button>
+<div id="touchBtns">
+  <button class="tBtn sprint" id="btnSprint" aria-label="Correr">⚡</button>
+  <button class="tBtn" id="btnAct" aria-label="Pegar ou soltar relíquia">✋</button>
+</div>
 
 <!-- ===== MENU INICIAL ===== -->
 <div id="menu" class="overlay">
@@ -123,11 +163,25 @@
     <h1>🌴 Expedição Amazônia 🌴</h1>
     <p class="sub">Explorem a floresta juntos, achem as <b>5 relíquias antigas</b> e levem todas ao acampamento antes que a noite caia!</p>
     <input id="nameInput" type="text" maxlength="12" placeholder="Seu nome de explorador" autocomplete="off">
-    <button class="btn" id="btnCreate">🏕️ Criar Aventura</button>
+    <div class="row" style="margin:4px 0;">
+      <select id="diffSelect" title="Nível de Dificuldade">
+        <option value="easy">🌱 Dificuldade: Fácil (7 min)</option>
+        <option value="normal" selected>🧭 Dificuldade: Normal (6 min)</option>
+        <option value="hard">🔥 Dificuldade: Difícil (4m30)</option>
+      </select>
+    </div>
+    <button class="btn" id="btnCreate">🏕️ Criar Aventura Online</button>
+    <button class="btn blue" id="btnSolo">🌿 Jogar Sozinho (Offline)</button>
     <div class="sep">— ou entre na aventura de um amigo —</div>
     <input id="codeInput" type="text" maxlength="60" placeholder="Código da sala (ex.: K7P2X)" autocomplete="off">
-    <button class="btn gold" id="btnJoin">🚪 Entrar</button>
+    <button class="btn gold" id="btnJoin">🚪 Entrar na Sala</button>
     <div class="msg" id="menuMsg"></div>
+    <div class="record" id="bestTimeLabel"></div>
+    <div class="guide">
+      <div><b>👣 + 👣</b>Pisem juntos nas placas para abrir pontes e portões</div>
+      <div><b>🌉 🏺</b>Não nade com relíquias! Atravesse pela ponte</div>
+      <div><b>🔦 🍎</b>Colete tochas para ver à noite e guaraná para correr</div>
+    </div>
   </div>
 </div>
 
@@ -135,7 +189,7 @@
 <div id="lobby" class="overlay hidden">
   <div class="panel">
     <h2>Sala de espera</h2>
-    <div class="sub">Mande o código ou o link para seus amigos:</div>
+    <div class="sub" id="lobbySub">Mande o código ou o link para seus amigos:</div>
     <div class="code" id="lobbyCode">-----</div>
     <div class="row">
       <button class="btn ghost" id="btnCopyCode">📋 Copiar código</button>
@@ -146,7 +200,6 @@
     <button class="btn" id="btnStart">▶ Iniciar Aventura</button>
     <div class="sub hidden" id="lobbyWait">Aguardando o líder iniciar a aventura…</div>
     <button class="btn ghost" id="btnLeave1">Sair</button>
-    <div class="note" id="lobbyNote">Dica: com 2 ou mais exploradores dá para abrir as pontes e portões cooperativos. Sozinho, uma placa já basta (modo teste).</div>
   </div>
 </div>
 
@@ -155,6 +208,7 @@
   <div class="panel">
     <h1 id="endTitle">Vitória!</h1>
     <p class="sub" id="endText"></p>
+    <div class="statsBox" id="endStats"></div>
     <button class="btn gold" id="btnAgain">🔁 Jogar de novo</button>
     <div class="sub hidden" id="endWait">Aguardando o líder começar outra aventura…</div>
     <button class="btn ghost" id="btnLeave2">Sair</button>
@@ -163,52 +217,123 @@
 
 <script>
 'use strict';
+
 /* =====================================================================
-   ⚙️  CONFIGURAÇÕES — ajuste aqui velocidade, tempo e dificuldade
+   🔊 SISTEMA DE ÁUDIO PROCEDURAL (Web Audio API - sem arquivos externos)
    ===================================================================== */
-const CONFIG = {
-  TOTAL_TIME: 360,          // tempo total da aventura, em segundos (6 min)
-  PLAYER_SPEED: 200,        // velocidade do explorador (px/s)
-  WATER_SLOW: 0.5,          // multiplicador de velocidade dentro do rio (0.5 = metade)
-  CURRENT_SPEED: 90,        // força da correnteza empurrando para o sul (px/s)
-  RIVER_SWEEPS_RELIC: true, // true = nadar com uma relíquia faz a correnteza levá-la de volta ao ponto de origem
-  BUSH_SLOW: 0.55,          // lentidão dentro de arbustos densos
-  GATE_OPEN_SECONDS: 20,    // quanto tempo a ponte/portão fica aberto depois que as 2 placas são soltas
-  PLATE_RADIUS: 30,         // raio de ativação das placas de pressão
-  STUN_TIME: 1.2,           // tempo atordoado após ser atacado por um animal (s)
-  HIT_COOLDOWN: 2.5,        // tempo de imunidade após ser atacado (s)
-  JAGUAR_PATROL: 90,        // velocidade da onça patrulhando (px/s)
-  JAGUAR_CHASE: 150,        // velocidade da onça perseguindo (px/s) — o jogador é mais rápido (200)
-  JAGUAR_SIGHT: 170,        // distância em que a onça te vê e persegue
-  SNAKE_SPEED: 45,          // velocidade das cobras (px/s)
-  NIGHT_START: 0.45,        // fração do tempo gasta quando começa a escurecer (0.45 = 45%)
-  NIGHT_MAX: 0.88,          // escuridão máxima (0 a 1)
-  VIEW_SIZE: 720,           // quantos pixels do mundo cabem no lado menor da tela (menor = mais zoom)
-  MAX_PLAYERS: 6,           // máximo de exploradores (limitado pelas cores em PALETTE)
-  NET_POS_HZ: 20,           // quantas vezes por segundo o jogador envia sua posição
-  NET_SNAP_HZ: 15,          // quantas vezes por segundo o anfitrião envia o estado do mundo
-  TREE_COUNT: 620,          // quantidade de árvores (mais = floresta mais densa)
-  BUSH_COUNT: 45,           // quantidade de arbustos lentos
+const SFX = (() => {
+  let ctx = null, muted = false, stepAcc = 0;
+  const init = () => {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) ctx = new AC();
+    }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+  };
+  const tone = (freq, type, dur, vol = 0.12, slide = 0) => {
+    if (muted) return;
+    init(); if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slide), now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + dur);
+  };
+  return {
+    toggleMute() { muted = !muted; return muted; },
+    isMuted() { return muted; },
+    step(dt, water) {
+      stepAcc += dt;
+      if (stepAcc < (water ? 0.36 : 0.28)) return;
+      stepAcc = 0;
+      if (water) tone(240 + Math.random() * 60, 'sine', 0.12, 0.04, 140);
+      else tone(110 + Math.random() * 30, 'triangle', 0.06, 0.03, 60);
+    },
+    pickup() { tone(520, 'sine', 0.12, 0.14); setTimeout(() => tone(780, 'sine', 0.18, 0.14), 80); },
+    drop() { tone(360, 'sine', 0.12, 0.1, 220); },
+    deliver() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 'triangle', 0.22, 0.16), i * 90)); },
+    item() { tone(660, 'sine', 0.1, 0.13); setTimeout(() => tone(990, 'sine', 0.2, 0.13), 70); },
+    gate() { tone(140, 'sawtooth', 0.35, 0.12, 220); },
+    roar() { tone(130, 'sawtooth', 0.35, 0.18, 65); },
+    hit() { tone(180, 'sawtooth', 0.25, 0.2, 55); },
+    chat() { tone(700, 'sine', 0.07, 0.06); },
+    win() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 'triangle', 0.25, 0.18), i * 120)); },
+    lose() { [392, 349, 311, 261].forEach((f, i) => setTimeout(() => tone(f, 'sawtooth', 0.32, 0.14), i * 180)); }
+  };
+})();
+
+/* =====================================================================
+   ⚙️ CONFIGURAÇÕES E DIFICULDADE
+   ===================================================================== */
+const DIFFICULTIES = {
+  easy:   { label: 'Fácil',   time: 420, jagPatrol: 75,  jagChase: 130, snake: 35, trees: 520 },
+  normal: { label: 'Normal',  time: 360, jagPatrol: 90,  jagChase: 150, snake: 45, trees: 620 },
+  hard:   { label: 'Difícil', time: 270, jagPatrol: 110, jagChase: 172, snake: 58, trees: 700 },
 };
 
-/* =====================================================================
-   🗺️  MAPA — posições fixas de relíquias, animais, placas, trilhas…
-   Para ADICIONAR mais itens, basta incluir novas linhas nas listas abaixo.
-   ===================================================================== */
-const WORLD = { W: 2400, H: 1600 };
-const CAMP  = { x: 300, y: 800, r: 130 };               // acampamento base (zona de entrega e zona segura)
-const RIVER = { cx: 1060, amp: 40, freq: 180, w: 120 }; // rio vertical sinuoso
+const CONFIG = {
+  TOTAL_TIME: 360,
+  PLAYER_SPEED: 200,
+  SPRINT_MULT: 1.48,
+  WATER_SLOW: 0.5,
+  CURRENT_SPEED: 90,
+  RIVER_SWEEPS_RELIC: true,
+  BUSH_SLOW: 0.55,
+  GATE_OPEN_SECONDS: 20,
+  PLATE_RADIUS: 30,
+  STUN_TIME: 1.2,
+  HIT_COOLDOWN: 2.5,
+  JAGUAR_PATROL: 90,
+  JAGUAR_CHASE: 150,
+  JAGUAR_SIGHT: 175,
+  SNAKE_SPEED: 45,
+  NIGHT_START: 0.42,
+  NIGHT_MAX: 0.88,
+  VIEW_SIZE: 720,
+  MAX_PLAYERS: 6,
+  NET_POS_HZ: 20,
+  NET_SNAP_HZ: 15,
+  TREE_COUNT: 620,
+  BUSH_COUNT: 45,
+};
 
-// Relíquias (a quantidade total vem do tamanho desta lista!)
+const PEER_CONFIG = {
+  debug: 0,
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' }
+    ]
+  }
+};
+
+const WORLD = { W: 2400, H: 1600 };
+const CAMP  = { x: 300, y: 800, r: 130 };
+const RIVER = { cx: 1060, amp: 40, freq: 180, w: 120 };
+
 const RELIC_SPAWNS = [
   { x: 500,  y: 285,  nome: 'Máscara de Jade' },
   { x: 625,  y: 1345, nome: 'Ídolo Dourado' },
   { x: 1500, y: 395,  nome: 'Cálice Ancestral' },
   { x: 1905, y: 1255, nome: 'Tablete de Pedra' },
-  { x: 2170, y: 780,  nome: 'Coroa do Cacique' },   // dentro do cofre de pedra
+  { x: 2170, y: 780,  nome: 'Coroa do Cacique' },
 ];
 
-// Animais que patrulham entre os pontos a e b ('jaguar' persegue; 'snake' só patrulha)
+// Itens coletáveis de apoio pelo mapa
+const ITEM_SPAWNS = [
+  { type: 'torch',   x: 420,  y: 620,  nome: 'Tocha Brilhante' },
+  { type: 'guarana', x: 760,  y: 800,  nome: 'Fruta Guaraná' },
+  { type: 'torch',   x: 1320, y: 650,  nome: 'Tocha Brilhante' },
+  { type: 'guarana', x: 1650, y: 950,  nome: 'Fruta Guaraná' },
+  { type: 'torch',   x: 1820, y: 520,  nome: 'Tocha Brilhante' },
+];
+
 const ANIMALS = [
   { type: 'jaguar', a: { x: 520,  y: 1300 }, b: { x: 780,  y: 1420 } },
   { type: 'jaguar', a: { x: 1400, y: 430  }, b: { x: 1680, y: 330  } },
@@ -219,26 +344,20 @@ const ANIMALS = [
   { type: 'snake',  a: { x: 1700, y: 830  }, b: { x: 1800, y: 760  } },
 ];
 
-// Portas cooperativas: duas pessoas precisam pisar nas 2 placas AO MESMO TEMPO.
-// 'bridge' = ponte sobre o rio | 'wall' = portão de pedra sólido
 const GATES = [
   { type: 'bridge', x: 940,  y: 765, w: 200, h: 70, plates: [{ x: 860,  y: 690 }, { x: 860,  y: 910 }] },
   { type: 'wall',   x: 2040, y: 740, w: 20,  h: 80, plates: [{ x: 1900, y: 690 }, { x: 1900, y: 890 }] },
 ];
-// Paredes de pedra fixas do cofre onde fica a última relíquia: [x, y, largura, altura]
 const WALLS = [[2040,680,260,20],[2040,860,260,20],[2280,680,20,200],[2040,700,20,40],[2040,820,20,40]];
 
-// Trilhas de terra (também mantêm as árvores afastadas)
 const TRAILS = [
   [[300,800],[940,800]], [[1140,800],[2040,800]],
   [[300,800],[380,520],[500,290]], [[300,800],[420,1100],[625,1345]],
   [[1400,800],[1450,600],[1500,395]], [[1800,800],[1850,1000],[1905,1255]],
   [[860,690],[880,800],[860,910]], [[1900,690],[1920,800],[1900,890]],
 ];
-// Fogueiras (a primeira é a do acampamento; as outras iluminam pontos-chave à noite)
 const FIRES = [ { x: CAMP.x, y: CAMP.y, big: true }, { x: 835, y: 760 }, { x: 1205, y: 760 }, { x: 1985, y: 755 } ];
 
-// Cores dos exploradores: o 1º a entrar é vermelho, o 2º azul, etc.
 const PALETTE = [
   { nome: 'Vermelho', body: '#e63946', hat: '#ffd166' },
   { nome: 'Azul',     body: '#3a86ff', hat: '#ffffff' },
@@ -247,12 +366,9 @@ const PALETTE = [
   { nome: 'Laranja',  body: '#fb8500', hat: '#3d2b1f' },
   { nome: 'Rosa',     body: '#ff5fa2', hat: '#fff0f6' },
 ];
-const EMOJIS = ['😀', '❗', '🆘', '👋', '👍', '➡️'];   // teclas 1 a 6
-const PEER_PREFIX = 'amazonia-expedicao-v1-';          // prefixo do ID de sala no servidor PeerJS
+const EMOJIS = ['😀', '❗', '🆘', '👋', '👍', '➡️'];
+const PEER_PREFIX = 'amazonia-expedicao-pro-';
 
-/* =====================================================================
-   🧰 UTILIDADES
-   ===================================================================== */
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist2 = (ax, ay, bx, by) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
@@ -268,16 +384,45 @@ const inWater = (x, y) => Math.abs(x - riverX(y)) < RIVER.w / 2;
 const inRect = (x, y, g, m = 0) => x > g.x - m && x < g.x + g.w + m && y > g.y - m && y < g.y + g.h + m;
 const RELIC_COUNT = RELIC_SPAWNS.length;
 
+function applyDifficulty(key) {
+  const d = DIFFICULTIES[key] || DIFFICULTIES.normal;
+  CONFIG.TOTAL_TIME = d.time;
+  CONFIG.JAGUAR_PATROL = d.jagPatrol;
+  CONFIG.JAGUAR_CHASE = d.jagChase;
+  CONFIG.SNAKE_SPEED = d.snake;
+  CONFIG.TREE_COUNT = d.trees;
+}
+
 /* =====================================================================
-   🌳 GERAÇÃO DO MAPA (determinística: todos geram o mesmo mapa pela "seed")
+   ✨ PARTÍCULAS E FEEDBACK VISUAL
+   ===================================================================== */
+const particles = [];
+let shakeTime = 0, flashAlpha = 0;
+
+function spawnParticles(x, y, color, count = 10, speed = 70, life = 0.5, size = 4) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * TAU, s = speed * (0.4 + Math.random() * 0.8);
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color, life, maxLife: life, size });
+  }
+}
+function updateParticles(dt) {
+  if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+  if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.8);
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+/* =====================================================================
+   🌳 GERAÇÃO DO MAPA
    ===================================================================== */
 let MAP = { seed: 0, trees: [], bushes: [], patches: [] };
-
 function buildMap(seed) {
   const rnd = mulberry32(seed);
   const trees = [], bushes = [], patches = [];
-
-  // Verifica se um ponto está livre (fora de trilhas, rio, acampamento, relíquias…)
   const livre = (x, y, r, arbusto) => {
     if (Math.hypot(x - CAMP.x, y - CAMP.y) < CAMP.r + 80 + r) return false;
     if (Math.abs(x - riverX(y)) < RIVER.w / 2 + r + (arbusto ? 10 : 45)) return false;
@@ -285,31 +430,25 @@ function buildMap(seed) {
       if (distSeg(x, y, tr[i][0], tr[i][1], tr[i + 1][0], tr[i + 1][1]) < r + (arbusto ? 30 : 55)) return false;
     for (const an of ANIMALS) if (distSeg(x, y, an.a.x, an.a.y, an.b.x, an.b.y) < r + (arbusto ? 20 : 45)) return false;
     for (const rs of RELIC_SPAWNS) if (Math.hypot(x - rs.x, y - rs.y) < r + (arbusto ? 60 : 95)) return false;
+    for (const it of ITEM_SPAWNS) if (Math.hypot(x - it.x, y - it.y) < r + 55) return false;
     for (const g of GATES) for (const pl of g.plates) if (Math.hypot(x - pl.x, y - pl.y) < r + 85) return false;
     for (const f of FIRES) if (Math.hypot(x - f.x, y - f.y) < r + 60) return false;
-    if (x > 1980 - r && x < 2360 + r && y > 620 - r && y < 940 + r) return false; // cofre
-    if (x > 880 - r && x < 1200 + r && y > 700 - r && y < 900 + r) return false;  // ponte
+    if (x > 1980 - r && x < 2360 + r && y > 620 - r && y < 940 + r) return false;
+    if (x > 880 - r && x < 1200 + r && y > 700 - r && y < 900 + r) return false;
     return true;
   };
-
-  // Manchas de grama mais clara (só decoração)
   for (let i = 0; i < 60; i++) patches.push({ x: rnd() * WORLD.W, y: rnd() * WORLD.H, r: 80 + rnd() * 170, c: rnd() });
-
-  // Árvores densas espalhadas
-  for (let tries = 0; trees.length < CONFIG.TREE_COUNT && tries < 9000; tries++) {
+  for (let tries = 0; trees.length < CONFIG.TREE_COUNT && tries < 9500; tries++) {
     const x = rnd() * WORLD.W, y = rnd() * WORLD.H, r = 22 + rnd() * 14;
     if (!livre(x, y, r, false)) continue;
     let ok = true;
     for (const t of trees) if (dist2(x, y, t.x, t.y) < ((r + t.r) * 0.55) ** 2) { ok = false; break; }
     if (ok) trees.push({ x, y, r, s: rnd() });
   }
-  // Muralha de árvores nas bordas do mundo
   for (let x = 0; x <= WORLD.W; x += 46) for (const y of [rnd() * 40 + 5, WORLD.H - rnd() * 40 - 5])
     if (Math.abs(x - riverX(y)) > RIVER.w / 2 + 25) trees.push({ x: x + rnd() * 20, y, r: 28 + rnd() * 10, s: rnd() });
   for (let y = 60; y < WORLD.H - 40; y += 46) for (const x of [rnd() * 40 + 5, WORLD.W - rnd() * 40 - 5])
     trees.push({ x, y: y + rnd() * 20, r: 28 + rnd() * 10, s: rnd() });
-
-  // Arbustos densos (deixam o jogador lento)
   for (let tries = 0; bushes.length < CONFIG.BUSH_COUNT && tries < 3000; tries++) {
     const x = rnd() * WORLD.W, y = rnd() * WORLD.H, r = 38 + rnd() * 24;
     if (livre(x, y, r * 0.6, true)) bushes.push({ x, y, r });
@@ -321,13 +460,17 @@ const inBush = (x, y) => { for (const b of MAP.bushes) if (dist2(x, y, b.x, b.y)
 /* =====================================================================
    🎮 ESTADO DO JOGO
    ===================================================================== */
-const G = { phase: 'menu', round: 0, timeLeft: CONFIG.TOTAL_TIME, total: CONFIG.TOTAL_TIME, delivered: 0, seed: 1,
-            players: {}, relics: [], animals: [], gates: [] };
-const net = { peer: null, isHost: false, conn: null, conns: {}, code: '', myId: null, active: false, lastSnap: 0 };
-const me = { x: CAMP.x, y: CAMP.y, dir: 0, mv: 0, stun: 0, kx: 0, ky: 0, placed: false };
+const G = {
+  phase: 'menu', round: 0, diff: 'normal',
+  timeLeft: CONFIG.TOTAL_TIME, total: CONFIG.TOTAL_TIME, delivered: 0, seed: 1,
+  players: {}, relics: [], items: [], animals: [], gates: []
+};
+const net = { peer: null, isHost: false, offline: false, conn: null, conns: {}, code: '', myId: null, active: false, lastSnap: 0 };
+const me = { x: CAMP.x, y: CAMP.y, dir: 0, mv: 0, stun: 0, kx: 0, ky: 0, placed: false, stamina: 100, sprinting: false, torchT: 0, speedT: 0, stepPartAcc: 0 };
 
 function resetEntities() {
-  G.relics = RELIC_SPAWNS.map((r, i) => ({ id: i, x: r.x, y: r.y, sx: r.x, sy: r.y, state: 0, by: '', found: false })); // state: 0=no chão 1=carregada 2=entregue
+  G.relics = RELIC_SPAWNS.map((r, i) => ({ id: i, x: r.x, y: r.y, sx: r.x, sy: r.y, state: 0, by: '', found: false }));
+  G.items = ITEM_SPAWNS.map((it, i) => ({ id: i, type: it.type, x: it.x, y: it.y, nome: it.nome, resp: 0 }));
   G.animals = ANIMALS.map(a => ({ type: a.type, a: a.a, b: a.b, x: a.a.x, y: a.a.y, dx: a.a.x, dy: a.a.y, dir: 0, ddir: 0, tgt: 1, mode: 'patrol', pause: 0 }));
   G.gates = GATES.map(() => ({ open: false, p0: false, p1: false, t: 0 }));
 }
@@ -336,18 +479,19 @@ buildMap(1); resetEntities();
 function spawnPoint(ci) { const a = ci * Math.PI / 3; return { x: CAMP.x + Math.cos(a) * 85, y: CAMP.y + Math.sin(a) * 85 }; }
 function placeMe() {
   const p = G.players[net.myId], s = spawnPoint(p ? p.ci : 0);
-  me.x = s.x; me.y = s.y; me.stun = 0; me.kx = me.ky = 0; me.placed = true;
+  me.x = s.x; me.y = s.y; me.stun = 0; me.kx = me.ky = 0; me.stamina = 100; me.torchT = 0; me.speedT = 0; me.placed = true;
 }
 function newPlayer(id, name, ci) {
-  return { id, name, ci, x: CAMP.x, y: CAMP.y, dx: CAMP.x, dy: CAMP.y, dir: 0, ddir: 0, mv: 0, carry: -1, stun: 0, hitCd: 0, bubble: '', bubbleT: 0 };
+  return { id, name, ci, x: CAMP.x, y: CAMP.y, dx: CAMP.x, dy: CAMP.y, dir: 0, ddir: 0, mv: 0, carry: -1, stun: 0, hitCd: 0, torch: 0, score: 0, bubble: '', bubbleT: 0 };
 }
 
 /* =====================================================================
-   ⌨️ CONTROLES (teclado + toque)
+   ⌨️ CONTROLES (Teclado + Toque)
    ===================================================================== */
 const keys = {};
 const joy = { active: false, id: -1, sx: 0, sy: 0, cx: 0, cy: 0, vx: 0, vy: 0 };
-const isTyping = () => document.activeElement && document.activeElement.tagName === 'INPUT';
+let touchSprint = false;
+const isTyping = () => document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT');
 
 addEventListener('keydown', e => {
   if (isTyping()) return;
@@ -358,7 +502,7 @@ addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') e.preventDefault(); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; touchSprint = false; });
 document.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') e.target.blur(); });
 
 function inputVec() {
@@ -371,19 +515,39 @@ function inputVec() {
   const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
   return [x, y];
 }
-// Joystick virtual (celular): arraste o dedo na tela
+
 const canvas = $('game'), ctx = canvas.getContext('2d');
-canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; joy.active = true; joy.id = e.pointerId; joy.sx = joy.cx = e.clientX; joy.sy = joy.cy = e.clientY; joy.vx = joy.vy = 0; });
-canvas.addEventListener('pointermove', e => { if (!joy.active || e.pointerId !== joy.id) return; joy.cx = e.clientX; joy.cy = e.clientY; joy.vx = clamp((joy.cx - joy.sx) / 50, -1, 1); joy.vy = clamp((joy.cy - joy.sy) / 50, -1, 1); });
+function showTouchControls() { $('touchBtns').style.display = 'flex'; }
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) showTouchControls();
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    showTouchControls();
+    joy.active = true; joy.id = e.pointerId;
+    joy.sx = joy.cx = e.clientX; joy.sy = joy.cy = e.clientY;
+    joy.vx = joy.vy = 0;
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!joy.active || e.pointerId !== joy.id) return;
+  joy.cx = e.clientX; joy.cy = e.clientY;
+  joy.vx = clamp((joy.cx - joy.sx) / 48, -1, 1);
+  joy.vy = clamp((joy.cy - joy.sy) / 48, -1, 1);
+});
 const joyEnd = e => { if (e.pointerId === joy.id) { joy.active = false; joy.vx = joy.vy = 0; } };
-canvas.addEventListener('pointerup', joyEnd); canvas.addEventListener('pointercancel', joyEnd);
-if ('ontouchstart' in window) $('btnAct').style.display = 'block';
-$('btnAct').addEventListener('pointerdown', e => { e.preventDefault(); doAction(); });
+canvas.addEventListener('pointerup', joyEnd);
+canvas.addEventListener('pointercancel', joyEnd);
+
+$('btnAct').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); doAction(); });
+$('btnSprint').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); touchSprint = true; $('btnSprint').classList.add('active'); });
+const endSprintTouch = () => { touchSprint = false; $('btnSprint').classList.remove('active'); };
+$('btnSprint').addEventListener('pointerup', endSprintTouch);
+$('btnSprint').addEventListener('pointercancel', endSprintTouch);
 
 /* =====================================================================
-   🧱 COLISÃO E MOVIMENTO DO JOGADOR LOCAL
+   🧱 COLISÃO E MOVIMENTO DO JOGADOR
    ===================================================================== */
-const PR = 14; // raio do explorador
+const PR = 14;
 function solidRects() {
   const list = WALLS.slice();
   GATES.forEach((g, i) => { if (g.type === 'wall' && !(G.gates[i] && G.gates[i].open)) list.push([g.x, g.y, g.w, g.h]); });
@@ -394,7 +558,7 @@ function pushOutRect(o, r) {
   const dx = o.x - cx, dy = o.y - cy, d2 = dx * dx + dy * dy;
   if (d2 >= PR * PR) return;
   if (d2 > 0.0001) { const d = Math.sqrt(d2); o.x = cx + dx / d * PR; o.y = cy + dy / d * PR; }
-  else { // centro dentro do retângulo: empurra pela borda mais próxima
+  else {
     const l = o.x - r[0], rr = r[0] + r[2] - o.x, t = o.y - r[1], b = r[1] + r[3] - o.y, m = Math.min(l, rr, t, b);
     if (m === l) o.x = r[0] - PR; else if (m === rr) o.x = r[0] + r[2] + PR; else if (m === t) o.y = r[1] - PR; else o.y = r[1] + r[3] + PR;
   }
@@ -422,44 +586,92 @@ function updateMe(dt) {
   let [ix, iy] = canMove ? inputVec() : [0, 0];
   if (isTyping()) ix = iy = 0;
   if (me.stun > 0) { me.stun -= dt; ix = iy = 0; }
+
+  // Buffs temporários
+  if (me.torchT > 0) me.torchT = Math.max(0, me.torchT - dt);
+  if (me.speedT > 0) me.speedT = Math.max(0, me.speedT - dt);
+
+  // Sprint e estamina
+  const wantsSprint = (keys.ShiftLeft || keys.ShiftRight || touchSprint) && (ix || iy) && me.stun <= 0;
+  if (wantsSprint && me.stamina > 2) {
+    me.sprinting = true;
+    me.stamina = Math.max(0, me.stamina - 34 * dt);
+  } else {
+    me.sprinting = false;
+    me.stamina = Math.min(100, me.stamina + (me.speedT > 0 ? 35 : 18) * dt);
+  }
+
   const water = inWater(me.x, me.y) && !onOpenBridge(me.x, me.y);
   let mul = 1;
   if (water) mul *= CONFIG.WATER_SLOW; else if (inBush(me.x, me.y)) mul *= CONFIG.BUSH_SLOW;
+  if (me.sprinting) mul *= CONFIG.SPRINT_MULT;
+  if (me.speedT > 0) mul *= 1.32;
+
   let vx = ix * CONFIG.PLAYER_SPEED * mul + me.kx, vy = iy * CONFIG.PLAYER_SPEED * mul + me.ky;
-  if (water) vy += CONFIG.CURRENT_SPEED;                    // correnteza
-  const k = Math.exp(-6 * dt); me.kx *= k; me.ky *= k;      // knockback some aos poucos
+  if (water) vy += CONFIG.CURRENT_SPEED;
+  const k = Math.exp(-6 * dt); me.kx *= k; me.ky *= k;
   me.x += vx * dt; me.y += vy * dt;
   collide(me);
+
   me.mv = (ix || iy) ? 1 : 0;
-  if (me.mv) { let d = Math.atan2(iy, ix) - me.dir; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; me.dir += d * Math.min(1, dt * 16); }
+  if (me.mv) {
+    let d = Math.atan2(iy, ix) - me.dir; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+    me.dir += d * Math.min(1, dt * 16);
+    SFX.step(dt, water);
+    me.stepPartAcc += dt;
+    if (me.stepPartAcc > (me.sprinting ? 0.08 : 0.16)) {
+      me.stepPartAcc = 0;
+      spawnParticles(me.x, me.y + 8, water ? '#a8e6ff' : '#d6b88d', 2, 25, 0.35, water ? 4 : 3);
+    }
+  }
 }
 
 /* =====================================================================
-   🌐 REDE (PeerJS) — o Jogador 1 é o "anfitrião" e manda no mundo;
-   os outros enviam posição/ações e recebem o estado do anfitrião.
+   🌐 REDE E LÓGICA DO ANFITRIÃO
    ===================================================================== */
 const send = (conn, msg) => { try { if (conn && conn.open) conn.send(msg); } catch (e) {} };
-const broadcast = msg => { for (const id in net.conns) send(net.conns[id], msg); };
+const broadcast = msg => { if (!net.offline) for (const id in net.conns) send(net.conns[id], msg); };
 function randomCode() { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
 function playerName() { return ($('nameInput').value.trim() || 'Explorador').slice(0, 12); }
 
 function leaveGame(msg) {
   try { if (net.peer) net.peer.destroy(); } catch (e) {}
-  net.peer = null; net.conn = null; net.conns = {}; net.active = false; net.isHost = false; net.myId = null;
-  G.phase = 'menu'; G.players = {}; me.placed = false; G.round = 0; G.delivered = 0; G.timeLeft = CONFIG.TOTAL_TIME;
+  net.peer = null; net.conn = null; net.conns = {}; net.active = false; net.isHost = false; net.offline = false; net.myId = null;
+  G.phase = 'menu'; G.players = {}; me.placed = false; G.round = 0; G.delivered = 0;
   resetEntities(); $('chatlog').innerHTML = '';
   $('menuMsg').textContent = msg || '';
   syncUI();
 }
 
-// ---------- ANFITRIÃO ----------
+function startOffline() {
+  leaveGame('');
+  G.diff = $('diffSelect').value;
+  applyDifficulty(G.diff);
+  net.active = true; net.isHost = true; net.offline = true; net.code = 'SOLO'; net.myId = 'local-player';
+  G.seed = Math.floor(Math.random() * 1e9); buildMap(G.seed); resetEntities();
+  G.players = {}; G.players[net.myId] = newPlayer(net.myId, playerName(), 0);
+  startRound();
+}
+
 function startHosting(attempt) {
-  if (!window.Peer) { $('menuMsg').textContent = 'Não foi possível carregar o PeerJS. Verifique sua internet.'; return; }
-  const code = randomCode(), peer = new Peer(PEER_PREFIX + code);
+  if (!window.Peer) { $('menuMsg').textContent = 'Sem acesso ao servidor online. Use "Jogar Sozinho (Offline)".'; return; }
+  G.diff = $('diffSelect').value;
+  applyDifficulty(G.diff);
+  const code = randomCode();
+  let peer;
+  try { peer = new Peer(PEER_PREFIX + code, PEER_CONFIG); }
+  catch (e) { $('menuMsg').textContent = 'Erro ao iniciar rede. Tente o modo Offline.'; return; }
   net.peer = peer;
+  const connTimeout = setTimeout(() => {
+    if (net.peer === peer && !net.active) {
+      leaveGame('Sua rede Wi-Fi bloqueou o modo online. Clique em "Jogar Sozinho (Offline)" ou use o 4G do celular.');
+    }
+  }, 9000);
+
   peer.on('open', id => {
+    clearTimeout(connTimeout);
     if (net.peer !== peer) return;
-    net.active = true; net.isHost = true; net.code = code; net.myId = id;
+    net.active = true; net.isHost = true; net.offline = false; net.code = code; net.myId = id;
     G.seed = Math.floor(Math.random() * 1e9); buildMap(G.seed); resetEntities();
     G.players = {}; G.players[id] = newPlayer(id, playerName(), 0);
     G.phase = 'lobby'; G.round = 0; G.delivered = 0; G.total = CONFIG.TOTAL_TIME; G.timeLeft = G.total;
@@ -471,11 +683,18 @@ function startHosting(attempt) {
     conn.on('error', () => hostRemove(conn.peer));
   });
   peer.on('error', err => {
+    clearTimeout(connTimeout);
     if (net.peer !== peer) return;
     if (err.type === 'unavailable-id' && attempt < 5) { try { peer.destroy(); } catch (e) {} startHosting(attempt + 1); }
-    else if (!net.active) leaveGame('Erro ao criar a sala (' + err.type + '). Tente de novo.');
+    else if (!net.active) {
+      const msg = (err.type === 'network' || err.type === 'server-error')
+        ? 'Esta rede Wi-Fi bloqueou a conexão online. Use o botão azul "Jogar Sozinho (Offline)" ou troque para dados móveis (4G).'
+        : 'Erro ao criar a sala (' + err.type + '). Tente novamente.';
+      leaveGame(msg);
+    }
   });
 }
+
 function hostOnData(conn, m) {
   const id = conn.peer;
   if (m.t === 'join') {
@@ -483,13 +702,13 @@ function hostOnData(conn, m) {
     if (ci >= CONFIG.MAX_PLAYERS) { send(conn, { t: 'full' }); setTimeout(() => { try { conn.close(); } catch (e) {} }, 300); return; }
     G.players[id] = newPlayer(id, String(m.name || 'Explorador').slice(0, 12), ci);
     net.conns[id] = conn;
-    send(conn, { t: 'welcome', seed: G.seed });
+    send(conn, { t: 'welcome', seed: G.seed, diff: G.diff });
     send(conn, buildSnapshot());
     toastAll(G.players[id].name + ' entrou na expedição! 🌿');
     return;
   }
   const p = G.players[id]; if (!p) return;
-  if (m.t === 'pos' && isFinite(m.x) && isFinite(m.y)) { p.x = clamp(+m.x, 0, WORLD.W); p.y = clamp(+m.y, 0, WORLD.H); p.dir = +m.dir || 0; p.mv = m.mv ? 1 : 0; }
+  if (m.t === 'pos' && isFinite(m.x) && isFinite(m.y)) { p.x = clamp(+m.x, 0, WORLD.W); p.y = clamp(+m.y, 0, WORLD.H); p.dir = +m.dir || 0; p.mv = m.mv ? 1 : 0; p.torch = m.torch ? 1 : 0; }
   else if (m.t === 'act') hostAct(id);
   else if (m.t === 'say') hostSay(id, m.txt);
 }
@@ -499,27 +718,49 @@ function hostRemove(id) {
   delete G.players[id]; delete net.conns[id];
   toastAll(p.name + ' saiu da expedição.');
 }
-function hostAct(id) {                      // tecla de espaço: pegar / soltar relíquia
+function hostAct(id) {
   if (G.phase !== 'playing') return;
   const p = G.players[id]; if (!p || p.stun > 0) return;
-  if (p.carry >= 0) { const r = G.relics[p.carry]; if (r) { r.state = 0; r.by = ''; r.x = p.x; r.y = p.y; } p.carry = -1; return; }
-  let best = -1, bd = 52 * 52;
+  if (p.carry >= 0) {
+    const r = G.relics[p.carry]; if (r) { r.state = 0; r.by = ''; r.x = p.x; r.y = p.y; }
+    p.carry = -1;
+    if (id === net.myId) SFX.drop();
+    return;
+  }
+  let best = -1, bd = 55 * 55;
   G.relics.forEach((r, i) => { if (r.state === 0) { const d = dist2(r.x, r.y, p.x, p.y); if (d < bd) { bd = d; best = i; } } });
-  if (best >= 0) { G.relics[best].state = 1; G.relics[best].by = id; p.carry = best; }
+  if (best >= 0) {
+    G.relics[best].state = 1; G.relics[best].by = id; p.carry = best;
+    spawnParticles(G.relics[best].x, G.relics[best].y, '#ffd84d', 14, 80, 0.5, 4);
+    if (id === net.myId) SFX.pickup();
+  }
 }
 function hostSay(id, txt) {
   txt = String(txt || '').slice(0, 60); if (!txt || !G.players[id]) return;
   broadcast({ t: 'say', id, txt }); showSay(id, txt);
 }
 function toastAll(m) { toast(m); broadcast({ t: 'ev', m }); }
-function startRound() {                     // anfitrião inicia (ou reinicia) a aventura
+function startRound() {
+  applyDifficulty(G.diff);
   G.round++; G.phase = 'playing'; G.total = CONFIG.TOTAL_TIME; G.timeLeft = G.total; G.delivered = 0;
   resetEntities();
-  for (const id in G.players) { const p = G.players[id]; p.carry = -1; p.stun = 0; p.hitCd = 0; }
+  for (const id in G.players) { const p = G.players[id]; p.carry = -1; p.stun = 0; p.hitCd = 0; p.score = 0; p.torch = 0; }
   placeMe(); broadcast(buildSnapshot()); syncUI();
-  toastAll('🌴 A aventura começou! Encontrem as ' + RELIC_COUNT + ' relíquias!');
+  toastAll('🌴 Aventura iniciada (' + DIFFICULTIES[G.diff].label + ')! Achem as ' + RELIC_COUNT + ' relíquias!');
 }
-function endGame(kind) { G.phase = kind; broadcast(buildSnapshot()); syncUI(); }
+function endGame(kind) {
+  G.phase = kind;
+  if (kind === 'won') {
+    SFX.win();
+    const elapsed = Math.round(G.total - G.timeLeft);
+    const key = 'amazonia_best_' + G.diff;
+    const prev = +(localStorage.getItem(key) || 0);
+    if (!prev || elapsed < prev) localStorage.setItem(key, elapsed);
+  } else {
+    SFX.lose();
+  }
+  broadcast(buildSnapshot()); syncUI();
+}
 
 function hitPlayer(p, an) {
   p.hitCd = CONFIG.HIT_COOLDOWN; p.stun = CONFIG.STUN_TIME; an.pause = 1.2;
@@ -531,23 +772,32 @@ function hitPlayer(p, an) {
   }
   if (p.id === net.myId) applyHit(dx, dy); else send(net.conns[p.id], { t: 'hit', dx, dy });
 }
-function applyHit(dx, dy) { me.stun = CONFIG.STUN_TIME; me.kx = dx * 380; me.ky = dy * 380; }
+function applyHit(dx, dy) {
+  me.stun = CONFIG.STUN_TIME; me.kx = dx * 380; me.ky = dy * 380;
+  shakeTime = 0.35; flashAlpha = 0.55;
+  SFX.hit();
+  spawnParticles(me.x, me.y, '#ff4a3a', 16, 110, 0.45, 5);
+}
 
 function updateAnimals(dt) {
   const plist = Object.values(G.players);
   for (const an of G.animals) {
     if (an.pause > 0) { an.pause -= dt; continue; }
     let tx, ty, sp = an.type === 'jaguar' ? CONFIG.JAGUAR_PATROL : CONFIG.SNAKE_SPEED, target = null;
-    if (an.type === 'jaguar' && G.phase === 'playing') {            // onças perseguem quem chega perto (menos no acampamento)
+    if (an.type === 'jaguar' && G.phase === 'playing') {
       let bd = CONFIG.JAGUAR_SIGHT * CONFIG.JAGUAR_SIGHT;
       for (const p of plist) {
         if (Math.hypot(p.x - CAMP.x, p.y - CAMP.y) < CAMP.r + 20) continue;
         const d = dist2(an.x, an.y, p.x, p.y);
-        if (d < bd && distSeg(p.x, p.y, an.a.x, an.a.y, an.b.x, an.b.y) < 260) { bd = d; target = p; }
+        if (d < bd && distSeg(p.x, p.y, an.a.x, an.a.y, an.b.x, an.b.y) < 270) { bd = d; target = p; }
       }
     }
-    if (target) { tx = target.x; ty = target.y; sp = CONFIG.JAGUAR_CHASE; an.mode = 'chase'; }
-    else { an.mode = 'patrol'; const w = an.tgt ? an.b : an.a; tx = w.x; ty = w.y; }
+    if (target) {
+      if (an.mode !== 'chase' && Math.hypot(an.x - me.x, an.y - me.y) < 320) SFX.roar();
+      tx = target.x; ty = target.y; sp = CONFIG.JAGUAR_CHASE; an.mode = 'chase';
+    } else {
+      an.mode = 'patrol'; const w = an.tgt ? an.b : an.a; tx = w.x; ty = w.y;
+    }
     const dx = tx - an.x, dy = ty - an.y, d = Math.hypot(dx, dy);
     if (d > 1) { an.x += dx / d * sp * dt; an.y += dy / d * sp * dt; an.dir = Math.atan2(dy, dx); }
     if (!target && d < 8) an.tgt ^= 1;
@@ -560,7 +810,11 @@ function updateGates(dt) {
     const pr = def.plates.map(pl => plist.some(p => Math.hypot(p.x - pl.x, p.y - pl.y) < CONFIG.PLATE_RADIUS));
     g.p0 = pr[0]; g.p1 = pr[1];
     if ((pr[0] ? 1 : 0) + (pr[1] ? 1 : 0) >= need) {
-      if (!g.open) toastAll(def.type === 'bridge' ? '🌉 A ponte se abriu! Corram!' : '🗿 O portão de pedra se abriu! Corram!');
+      if (!g.open) {
+        toastAll(def.type === 'bridge' ? '🌉 A ponte se abriu! Corram!' : '🗿 O portão de pedra se abriu! Corram!');
+        SFX.gate();
+        spawnParticles(def.x + def.w / 2, def.y + def.h / 2, '#90ff9e', 18, 90, 0.6, 5);
+      }
       g.open = true; g.t = CONFIG.GATE_OPEN_SECONDS;
     } else if (g.open) {
       g.t -= dt;
@@ -568,9 +822,18 @@ function updateGates(dt) {
     }
   });
 }
+function applyItemEffect(p, it) {
+  if (p.id === net.myId) {
+    SFX.item();
+    if (it.type === 'torch') { me.torchT = 25; toast('🔦 Tocha acesa! Visão ampliada por 25s.'); }
+    else { me.speedT = 10; me.stamina = 100; toast('🍎 Guaraná! Energia cheia e supervelocidade por 10s.'); }
+  } else {
+    send(net.conns[p.id], { t: 'item', kind: it.type });
+  }
+}
 function hostUpdate(dt) {
   const hp = G.players[net.myId];
-  if (hp) { hp.x = me.x; hp.y = me.y; hp.dir = me.dir; hp.mv = me.mv; }
+  if (hp) { hp.x = me.x; hp.y = me.y; hp.dir = me.dir; hp.mv = me.mv; hp.torch = me.torchT > 0 ? 1 : 0; }
   const plist = Object.values(G.players);
   for (const p of plist) { p.stun = Math.max(0, p.stun - dt); p.hitCd = Math.max(0, p.hitCd - dt); }
   updateAnimals(dt);
@@ -579,97 +842,126 @@ function hostUpdate(dt) {
   G.timeLeft -= dt;
   if (G.timeLeft <= 0) { G.timeLeft = 0; endGame('lost'); return; }
 
-  for (const r of G.relics) {                                     // relíquia carregada acompanha o dono
+  // Itens coletáveis
+  for (const it of G.items) {
+    if (it.resp > 0) { it.resp = Math.max(0, it.resp - dt); continue; }
+    for (const p of plist) {
+      if (dist2(p.x, p.y, it.x, it.y) < 30 * 30) {
+        it.resp = 35; // reaparece após 35s
+        spawnParticles(it.x, it.y, it.type === 'torch' ? '#ffae33' : '#ff4d6d', 14, 70, 0.5, 4);
+        applyItemEffect(p, it);
+        break;
+      }
+    }
+  }
+
+  for (const r of G.relics) {
     if (r.state === 1) { const p = G.players[r.by]; if (p) { r.x = p.x; r.y = p.y; } else { r.state = 0; r.by = ''; } }
     if (!r.found && r.state === 0) for (const p of plist) if (dist2(p.x, p.y, r.x, r.y) < 260 * 260) { r.found = true; break; }
   }
   updateGates(dt);
 
   for (const p of plist) {
-    // ataques de animais (não vale dentro do acampamento)
     if (p.hitCd <= 0 && Math.hypot(p.x - CAMP.x, p.y - CAMP.y) > CAMP.r) {
       for (const an of G.animals) if (Math.hypot(p.x - an.x, p.y - an.y) < (an.type === 'jaguar' ? 24 : 18) + PR) { hitPlayer(p, an); break; }
     }
     if (p.carry < 0) continue;
     const r = G.relics[p.carry];
-    // correnteza leva a relíquia de volta ao ponto de origem
     if (CONFIG.RIVER_SWEEPS_RELIC && inWater(p.x, p.y) && !onOpenBridge(p.x, p.y)) {
       r.state = 0; r.by = ''; r.x = r.sx; r.y = r.sy; p.carry = -1;
       toastAll('🌊 A correnteza levou a relíquia de ' + p.name + ' de volta! Usem a ponte!'); continue;
     }
-    // entrega no acampamento
     if (Math.hypot(p.x - CAMP.x, p.y - CAMP.y) < CAMP.r - 10) {
-      r.state = 2; r.by = ''; p.carry = -1; G.delivered++;
-      toastAll('🏺 ' + RELIC_SPAWNS[r.id].nome + ' entregue! (' + G.delivered + '/' + RELIC_COUNT + ')');
+      r.state = 2; r.by = ''; p.carry = -1; p.score = (p.score || 0) + 1; G.delivered++;
+      SFX.deliver();
+      spawnParticles(CAMP.x, 685, '#ffd84d', 28, 120, 0.8, 5);
+      toastAll('🏺 ' + RELIC_SPAWNS[r.id].nome + ' entregue por ' + p.name + '! (' + G.delivered + '/' + RELIC_COUNT + ')');
       if (G.delivered >= RELIC_COUNT) { endGame('won'); return; }
     }
   }
 }
 function buildSnapshot() {
   const R = v => Math.round(v), R2 = v => Math.round(v * 100) / 100;
-  return { t: 's', ph: G.phase, rd: G.round, tl: Math.round(G.timeLeft * 10) / 10, tot: G.total, d: G.delivered,
-    p: Object.values(G.players).map(p => [p.id, p.name, p.ci, R(p.x), R(p.y), R2(p.dir), p.carry, p.stun > 0 ? 1 : 0, p.mv ? 1 : 0]),
+  return { t: 's', ph: G.phase, df: G.diff, rd: G.round, tl: Math.round(G.timeLeft * 10) / 10, tot: G.total, d: G.delivered,
+    p: Object.values(G.players).map(p => [p.id, p.name, p.ci, R(p.x), R(p.y), R2(p.dir), p.carry, p.stun > 0 ? 1 : 0, p.mv ? 1 : 0, p.torch ? 1 : 0, p.score || 0]),
     r: G.relics.map(r => [R(r.x), R(r.y), r.state, r.found ? 1 : 0]),
+    it: G.items.map(i => i.resp > 0 ? 0 : 1),
     a: G.animals.map(a => [R(a.x), R(a.y), R2(a.dir), a.mode === 'chase' ? 1 : 0]),
     g: G.gates.map(g => [g.open ? 1 : 0, g.p0 ? 1 : 0, g.p1 ? 1 : 0, Math.round(g.t * 10) / 10]) };
 }
 
-// ---------- CLIENTE ----------
 function joinRoom(name, code) {
-  if (!window.Peer) { $('menuMsg').textContent = 'Não foi possível carregar o PeerJS. Verifique sua internet.'; return; }
-  $('menuMsg').textContent = 'Conectando…';
-  const peer = new Peer(); net.peer = peer;
+  if (!window.Peer) { $('menuMsg').textContent = 'Sem acesso ao servidor online. Use "Jogar Sozinho (Offline)".'; return; }
+  $('menuMsg').textContent = 'Conectando à sala ' + code + '…';
+  let peer;
+  try { peer = new Peer(PEER_CONFIG); }
+  catch (e) { $('menuMsg').textContent = 'Erro de rede ao conectar.'; return; }
+  net.peer = peer;
   peer.on('open', id => {
     if (net.peer !== peer) return;
     net.myId = id;
     const conn = peer.connect(PEER_PREFIX + code, { reliable: true }); net.conn = conn;
-    const to = setTimeout(() => { if (net.peer === peer && !net.active) leaveGame('Sala não encontrada. Confira o código e tente de novo.'); }, 12000);
-    conn.on('open', () => { clearTimeout(to); net.active = true; net.isHost = false; net.code = code; net.lastSnap = performance.now(); conn.send({ t: 'join', name }); });
+    const to = setTimeout(() => { if (net.peer === peer && !net.active) leaveGame('Sala não encontrada ou rede bloqueada.'); }, 14000);
+    conn.on('open', () => { clearTimeout(to); net.active = true; net.isHost = false; net.offline = false; net.code = code; net.lastSnap = performance.now(); conn.send({ t: 'join', name }); });
     conn.on('data', clientOnData);
-    conn.on('close', () => { if (net.conn === conn) leaveGame('A conexão com o anfitrião foi encerrada.'); });
-    conn.on('error', () => { if (net.conn === conn) leaveGame('Erro de conexão com o anfitrião.'); });
+    conn.on('close', () => { if (net.conn === conn) leaveGame('A conexão com o líder da sala foi encerrada.'); });
+    conn.on('error', () => { if (net.conn === conn) leaveGame('Erro de conexão com o líder da sala.'); });
   });
   peer.on('error', err => {
     if (net.peer !== peer) return;
-    leaveGame(err.type === 'peer-unavailable' ? 'Sala não encontrada. Confira o código.' : 'Erro de conexão (' + err.type + ').');
+    leaveGame(err.type === 'peer-unavailable' ? 'Sala "' + code + '" não encontrada.' : 'Rede bloqueada ou erro (' + err.type + ').');
   });
 }
 function clientOnData(m) {
   switch (m.t) {
-    case 'welcome': if (m.seed !== MAP.seed) buildMap(m.seed); G.seed = m.seed; break;
+    case 'welcome':
+      if (m.diff) { G.diff = m.diff; applyDifficulty(m.diff); }
+      if (m.seed !== MAP.seed) buildMap(m.seed); G.seed = m.seed;
+      break;
     case 'full': leaveGame('Sala cheia (máximo de ' + CONFIG.MAX_PLAYERS + ' exploradores).'); break;
     case 's': applySnapshot(m); break;
     case 'ev': toast(m.m); break;
     case 'say': showSay(m.id, m.txt); break;
     case 'hit': applyHit(m.dx, m.dy); break;
+    case 'item':
+      SFX.item();
+      if (m.kind === 'torch') { me.torchT = 25; toast('🔦 Tocha acesa! Visão ampliada por 25s.'); }
+      else { me.speedT = 10; me.stamina = 100; toast('🍎 Guaraná! Energia cheia e supervelocidade por 10s.'); }
+      break;
   }
 }
 function applySnapshot(s) {
   net.lastSnap = performance.now();
   const prev = G.phase; let newRound = false;
+  if (s.df && s.df !== G.diff) { G.diff = s.df; applyDifficulty(s.df); }
   G.phase = s.ph; G.timeLeft = s.tl; G.total = s.tot; G.delivered = s.d;
   if (s.rd !== G.round) { G.round = s.rd; newRound = true; }
   const seen = {};
   for (const a of s.p) {
     const id = a[0]; seen[id] = 1;
     let p = G.players[id]; if (!p) p = G.players[id] = newPlayer(id, a[1], a[2]);
-    p.name = a[1]; p.ci = a[2]; p.carry = a[6]; p.stun = a[7];
+    p.name = a[1]; p.ci = a[2]; p.carry = a[6]; p.stun = a[7]; p.torch = a[9] || 0; p.score = a[10] || 0;
     if (id !== net.myId) { p.x = a[3]; p.y = a[4]; p.dir = a[5]; p.mv = a[8]; }
   }
   for (const id in G.players) if (!seen[id]) delete G.players[id];
   G.relics = s.r.map((a, i) => { const o = G.relics[i] || { id: i, sx: RELIC_SPAWNS[i].x, sy: RELIC_SPAWNS[i].y, by: '' }; o.x = a[0]; o.y = a[1]; o.state = a[2]; o.found = !!a[3]; return o; });
+  if (s.it) s.it.forEach((av, i) => { if (G.items[i]) G.items[i].resp = av ? 0 : 10; });
   G.animals = s.a.map((a, i) => { const o = G.animals[i] || { type: ANIMALS[i].type, dx: a[0], dy: a[1], ddir: a[2] }; o.type = ANIMALS[i].type; o.x = a[0]; o.y = a[1]; o.dir = a[2]; o.mode = a[3] ? 'chase' : 'patrol'; return o; });
   G.gates = s.g.map(a => ({ open: !!a[0], p0: !!a[1], p1: !!a[2], t: a[3] }));
   if (G.players[net.myId] && (!me.placed || newRound)) placeMe();
-  if (prev !== G.phase) syncUI();
+  if (prev !== G.phase) {
+    if (G.phase === 'won') SFX.win();
+    else if (G.phase === 'lost') SFX.lose();
+    syncUI();
+  }
 }
 
-// ---------- AÇÕES E CHAT ----------
 function doAction() { if (!net.active || G.phase !== 'playing') return; if (net.isHost) hostAct(net.myId); else send(net.conn, { t: 'act' }); }
 function sendSay(txt) { if (!net.active) return; if (net.isHost) hostSay(net.myId, txt); else send(net.conn, { t: 'say', txt }); }
 function showSay(id, txt) {
   const p = G.players[id]; if (!p) return;
-  p.bubble = txt; p.bubbleT = performance.now() + 4500;
+  SFX.chat();
+  p.bubble = txt; p.bubbleT = performance.now() + 5000;
   const d = document.createElement('div'); d.textContent = p.name + ': ' + txt; d.style.borderLeft = '4px solid ' + PALETTE[p.ci % 6].body;
   const log = $('chatlog'); log.appendChild(d); while (log.children.length > 5) log.removeChild(log.firstChild);
   setTimeout(() => d.remove(), 9000);
@@ -678,24 +970,49 @@ let toastTimer = 0;
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3800); }
 
 /* =====================================================================
-   🖥️ INTERFACE (menus, HUD)
+   🖥️ INTERFACE E PLACAR
    ===================================================================== */
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+function updateBestLabel() {
+  const d = $('diffSelect').value;
+  const best = +(localStorage.getItem('amazonia_best_' + d) || 0);
+  $('bestTimeLabel').textContent = best ? '🏅 Seu recorde (' + DIFFICULTIES[d].label + '): ' + fmtTime(best) : '';
+}
+$('diffSelect').onchange = updateBestLabel;
+updateBestLabel();
+
 function show(name) { ['menu', 'lobby', 'end'].forEach(n => $(n).classList.toggle('hidden', n !== name)); }
 function syncUI() {
   const inRoom = net.active;
-  ['hud', 'bottom', 'mini'].forEach(id => $(id).classList.toggle('hidden', !inRoom));
-  if (!inRoom) { show('menu'); return; }
+  ['hud', 'bottom', 'mini', 'statusBars'].forEach(id => $(id).classList.toggle('hidden', !inRoom));
+  if (!inRoom) { show('menu'); updateBestLabel(); return; }
   $('roomText').textContent = net.code;
   if (G.phase === 'lobby') {
     show('lobby'); $('lobbyCode').textContent = net.code;
     $('btnStart').classList.toggle('hidden', !net.isHost); $('lobbyWait').classList.toggle('hidden', net.isHost);
-  } else if (G.phase === 'playing') show(null);
-  else {
+  } else if (G.phase === 'playing') {
+    show(null);
+  } else {
     show('end'); const won = G.phase === 'won';
-    $('endTitle').textContent = won ? '🏆 Vitória!' : '🌙 A noite caiu…';
+    $('endTitle').textContent = won ? '🏆 Vitória da Expedição!' : '🌙 A noite caiu…';
     $('endTitle').style.color = won ? '#ffd84d' : '#9db4ff';
-    $('endText').textContent = won ? 'Vocês trouxeram todas as ' + RELIC_COUNT + ' relíquias para o acampamento. Equipe incrível!'
-                                   : 'O tempo acabou. Relíquias entregues: ' + G.delivered + '/' + RELIC_COUNT + '. Vamos tentar de novo?';
+    $('endText').textContent = won ? 'Todas as ' + RELIC_COUNT + ' relíquias foram salvas no acampamento!'
+                                   : 'O tempo acabou. Relíquias entregues: ' + G.delivered + '/' + RELIC_COUNT + '.';
+    // Monta estatísticas da partida
+    const plist = Object.values(G.players).sort((a, b) => (b.score || 0) - (a.score || 0));
+    const elapsed = Math.round(G.total - G.timeLeft);
+    let html = '<div>⏱️ <b>Tempo de expedição:</b> ' + fmtTime(elapsed) + ' (' + DIFFICULTIES[G.diff].label + ')</div>';
+    if (plist.length) {
+      html += '<div style="margin-top:6px;">🌟 <b>Exploradores:</b></div>';
+      plist.forEach((p, idx) => {
+        const badge = (idx === 0 && (p.score || 0) > 0) ? ' 👑 MVP' : '';
+        html += '<div>• ' + p.name + ': <b>' + (p.score || 0) + '</b> relíquia(s)' + badge + '</div>';
+      });
+    }
+    $('endStats').innerHTML = html;
     $('btnAgain').classList.toggle('hidden', !net.isHost); $('endWait').classList.toggle('hidden', net.isHost);
   }
 }
@@ -708,13 +1025,15 @@ function copyText(txt, msg) {
 }
 function parseCode(v) { const m = /sala=([A-Za-z0-9]+)/.exec(v); return (m ? m[1] : v).replace(/[^A-Za-z0-9]/g, '').toUpperCase(); }
 
-$('btnCreate').onclick = () => { $('menuMsg').textContent = 'Criando sala…'; startHosting(0); };
+$('btnCreate').onclick = () => { $('menuMsg').textContent = 'Criando sala online…'; startHosting(0); };
+$('btnSolo').onclick = () => startOffline();
 $('btnJoin').onclick = () => { const c = parseCode($('codeInput').value); if (c.length < 3) { $('menuMsg').textContent = 'Digite o código da sala.'; return; } joinRoom(playerName(), c); };
 $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnCreate').click(); });
 $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnJoin').click(); });
 $('btnStart').onclick = () => startRound();
 $('btnAgain').onclick = () => startRound();
-$('btnLeave1').onclick = $('btnLeave2').onclick = () => leaveGame('');
+$('btnLeave1').onclick = $('btnLeave2').onclick = $('btnExitHud').onclick = () => leaveGame('');
+$('btnMute').onclick = () => { $('btnMute').textContent = SFX.toggleMute() ? '🔇' : '🔊'; };
 $('btnCopyCode').onclick = () => copyText(net.code, 'Código copiado! 📋');
 $('btnCopyLink').onclick = () => copyText(gameLink(), 'Link copiado! 🔗');
 $('btnWhats').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent('Vem explorar a Amazônia comigo! 🌴🏺\nCódigo da sala: ' + net.code + '\n' + gameLink()), '_blank');
@@ -725,9 +1044,9 @@ $('chatInput').addEventListener('keydown', e => {
 });
 EMOJIS.forEach((em, i) => { const b = document.createElement('button'); b.textContent = em; b.title = 'Tecla ' + (i + 1); b.onclick = () => sendSay(em); $('emojis').appendChild(b); });
 for (let i = 0; i < RELIC_COUNT; i++) $('relDots').appendChild(document.createElement('span'));
-{ // entrou por link? já preenche o código
+{
   const m = /[?&]sala=([A-Za-z0-9]+)/.exec(location.search);
-  if (m) { $('codeInput').value = m[1].toUpperCase(); $('menuMsg').textContent = 'Digite seu nome e clique em Entrar.'; }
+  if (m) { $('codeInput').value = m[1].toUpperCase(); $('menuMsg').textContent = 'Digite seu nome e clique em Entrar na Sala.'; }
 }
 const setText = (el, v) => { if (el._v !== v) { el._v = v; el.textContent = v; } };
 let rosterKey = '';
@@ -740,22 +1059,28 @@ function updateHUD() {
   setText($('relText'), G.delivered + '/' + RELIC_COUNT);
   [...$('relDots').children].forEach((s, i) => s.classList.toggle('on', i < G.delivered));
   setText($('plyText'), Object.keys(G.players).length + ' 👥');
-  // dica de interação
+
+  // Barra de estamina e buffs
+  $('stamFill').style.width = Math.round(me.stamina) + '%';
+  $('stamFill').style.background = me.stamina < 25 ? '#ff5a4a' : 'linear-gradient(90deg,#32b546,#8ef57a)';
+  let bHtml = '';
+  if (me.torchT > 0) bHtml += '<span class="buffTag">🔦 ' + Math.ceil(me.torchT) + 's</span>';
+  if (me.speedT > 0) bHtml += '<span class="buffTag">🍎 ' + Math.ceil(me.speedT) + 's</span>';
+  if ($('buffs').innerHTML !== bHtml) $('buffs').innerHTML = bHtml;
+
   const pr = $('prompt'); let msg = '';
   const mp = G.players[net.myId];
   if (G.phase === 'playing' && mp) {
-    if (mp.carry >= 0) msg = '🏺 Leve ao acampamento! (Espaço: soltar)';
-    else for (const r of G.relics) if (r.state === 0 && dist2(r.x, r.y, me.x, me.y) < 52 * 52) { msg = '✋ Espaço: pegar ' + RELIC_SPAWNS[r.id].nome; break; }
+    if (mp.carry >= 0) msg = '🏺 Leve ao acampamento! (Espaço / ✋: soltar)';
+    else for (const r of G.relics) if (r.state === 0 && dist2(r.x, r.y, me.x, me.y) < 55 * 55) { msg = '✋ Pegar ' + RELIC_SPAWNS[r.id].nome; break; }
   }
   pr.classList.toggle('hidden', !msg); setText(pr, msg);
-  if (G.phase === 'lobby') {                                       // lista de jogadores da sala
+  if (G.phase === 'lobby') {
     const list = Object.values(G.players), key = list.map(p => p.id + p.name + p.ci).join('|');
     if (key !== rosterKey) {
       rosterKey = key; const ul = $('roster'); ul.innerHTML = '';
       list.forEach(p => { const li = document.createElement('li'), i = document.createElement('i'); i.style.background = PALETTE[p.ci % 6].body; li.appendChild(i); li.appendChild(document.createTextNode(p.name + (p.id === net.myId ? ' (você)' : '') + ' — ' + PALETTE[p.ci % 6].nome)); ul.appendChild(li); });
     }
-    const local = location.protocol === 'file:';
-    $('lobbyNote').textContent = local && net.isHost ? 'Você abriu o arquivo direto do computador: o link só funciona se o index.html estiver hospedado online. Seus amigos também podem abrir o mesmo arquivo e digitar o código.' : 'Dica: com 2 ou mais exploradores dá para abrir as pontes e portões cooperativos. Sozinho, uma placa já basta (modo teste).';
   }
 }
 
@@ -769,7 +1094,6 @@ const cam = { x: CAMP.x, y: CAMP.y };
 function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); cw = innerWidth; ch = innerHeight; canvas.width = nightCv.width = Math.round(cw * dpr); canvas.height = nightCv.height = Math.round(ch * dpr); }
 addEventListener('resize', resize); resize();
 
-// Textura de grama
 const grass = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
   g.fillStyle = '#3aa84a'; g.fillRect(0, 0, 160, 160);
@@ -820,23 +1144,41 @@ function drawRelic(x, y, t, big) {
   ctx.fillStyle = '#fff6b8'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 0); ctx.lineTo(0, 7); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
+function drawItem(it, t) {
+  if (it.resp > 0) return;
+  const bob = Math.sin(t * 3.5 + it.x) * 3;
+  ctx.save(); ctx.translate(it.x, it.y + bob);
+  ctx.fillStyle = it.type === 'torch' ? 'rgba(255,174,51,.25)' : 'rgba(255,77,109,.25)';
+  circle(0, 0, 22); ctx.fill();
+  ctx.font = '22px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(it.type === 'torch' ? '🔦' : '🍎', 0, 8);
+  ctx.restore();
+}
 function drawExplorer(p, t) {
   const pal = PALETTE[p.ci % 6], stunned = p.id === net.myId ? me.stun > 0 : p.stun > 0;
   ctx.save(); ctx.translate(p.dx, p.dy);
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0, 5, 15, 10, 0, 0, TAU); ctx.fill();
   ctx.rotate(p.ddir);
   const sw = p.mv ? Math.sin(t * 14) * 4 : 0;
-  ctx.fillStyle = '#7a4f2a'; ctx.fillRect(-19, -8, 10, 16);                                  // mochila
-  ctx.fillStyle = '#f1c27d'; circle(sw, -13, 4); ctx.fill(); circle(-sw, 13, 4); ctx.fill();   // mãos
-  ctx.fillStyle = pal.body; ctx.beginPath(); ctx.ellipse(-1, 0, 10, 14, 0, 0, TAU); ctx.fill(); // corpo
+  ctx.fillStyle = '#7a4f2a'; ctx.fillRect(-19, -8, 10, 16);
+  ctx.fillStyle = '#f1c27d'; circle(sw, -13, 4); ctx.fill(); circle(-sw, 13, 4); ctx.fill();
+  ctx.fillStyle = pal.body; ctx.beginPath(); ctx.ellipse(-1, 0, 10, 14, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = '#f1c27d'; circle(3, 0, 8); ctx.fill();                                      // cabeça
-  ctx.fillStyle = pal.hat; circle(2, 0, 12); ctx.fill(); ctx.stroke();                         // chapéu (aba)
-  ctx.fillStyle = 'rgba(0,0,0,.22)'; circle(2, 0, 6); ctx.fill();                              // chapéu (copa)
+  ctx.fillStyle = '#f1c27d'; circle(3, 0, 8); ctx.fill();
+  ctx.fillStyle = pal.hat; circle(2, 0, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; circle(2, 0, 6); ctx.fill();
   ctx.restore();
   if (stunned) { ctx.fillStyle = '#ffe14d'; for (let k = 0; k < 3; k++) { circle(p.dx + Math.cos(t * 6 + k * 2.09) * 15, p.dy - 24 + Math.sin(t * 6 + k * 2.09) * 5, 3); ctx.fill(); } }
 }
 function drawJaguar(a, t) {
+  // Indicador sutil de território/perigo
+  ctx.save();
+  ctx.strokeStyle = a.mode === 'chase' ? 'rgba(255,70,50,.35)' : 'rgba(255,200,80,.12)';
+  ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
+  circle(a.dx, a.dy, CONFIG.JAGUAR_SIGHT); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
   ctx.save(); ctx.translate(a.dx, a.dy);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 6, 24, 12, 0, 0, TAU); ctx.fill();
   ctx.rotate(a.ddir); const bob = Math.sin(t * 10 + a.x) * 3;
@@ -907,7 +1249,28 @@ function drawLabel(p, t, now) {
   }
 }
 
-function setCam() { ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (cw / 2 - cam.x * sc), dpr * (ch / 2 - cam.y * sc)); }
+// Seta indicadora na borda da tela (acampamento ou aliado pedindo socorro)
+function drawWaypoint(tx, ty, label, color) {
+  const sx = (tx - cam.x) * sc + cw / 2, sy = (ty - cam.y) * sc + ch / 2;
+  const pad = 42;
+  if (sx > pad && sx < cw - pad && sy > pad && sy < ch - pad) return;
+  const ang = Math.atan2(sy - ch / 2, sx - cw / 2);
+  const bx = clamp(cw / 2 + Math.cos(ang) * (cw / 2 - pad), pad, cw - pad);
+  const by = clamp(ch / 2 + Math.sin(ang) * (ch / 2 - pad), pad, ch - pad);
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.translate(bx, by);
+  ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+  circle(0, 0, 18); ctx.fill(); ctx.stroke();
+  ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, 0, 6);
+  ctx.restore();
+}
+
+function setCam() {
+  const sx = shakeTime > 0 ? (Math.random() - 0.5) * 14 : 0;
+  const sy = shakeTime > 0 ? (Math.random() - 0.5) * 14 : 0;
+  ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (cw / 2 - (cam.x + sx) * sc), dpr * (ch / 2 - (cam.y + sy) * sc));
+}
 
 function render(dt, t) {
   const now = performance.now();
@@ -921,41 +1284,41 @@ function render(dt, t) {
   const vx0 = cam.x - hw - 60, vy0 = cam.y - hh - 60, vx1 = cam.x + hw + 60, vy1 = cam.y + hh + 60;
   const vis = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
 
-  // Chão
   ctx.fillStyle = grass; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
   for (const p of MAP.patches) if (vis(p.x, p.y, p.r)) { ctx.fillStyle = p.c < 0.5 ? 'rgba(110,220,110,.12)' : 'rgba(20,90,40,.10)'; circle(p.x, p.y, p.r); ctx.fill(); }
   drawRiver(t);
-  // Trilhas
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const [w, c] of [[48, '#9c6f3e'], [34, '#b88a52']]) { ctx.strokeStyle = c; ctx.lineWidth = w; for (const tr of TRAILS) { ctx.beginPath(); tr.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); } }
-  // Arbustos
   for (const b of MAP.bushes) if (vis(b.x, b.y, b.r)) {
     ctx.fillStyle = '#2c8a3a'; circle(b.x, b.y, b.r); ctx.fill();
     ctx.fillStyle = '#44b04e'; for (let k = 0; k < 6; k++) { circle(b.x + Math.cos(k * 1.05 + b.x) * b.r * 0.5, b.y + Math.sin(k * 1.05 + b.x) * b.r * 0.5, b.r * 0.38); ctx.fill(); }
     ctx.fillStyle = '#e8587a'; for (let k = 0; k < 4; k++) { circle(b.x + Math.cos(k * 1.7 + b.y) * b.r * 0.55, b.y + Math.sin(k * 1.7 + b.y) * b.r * 0.55, 3); ctx.fill(); }
   }
-  // Acampamento
   ctx.fillStyle = '#a8794a'; circle(CAMP.x, CAMP.y, CAMP.r); ctx.fill();
   ctx.strokeStyle = '#6e5b45'; ctx.lineWidth = 8; ctx.setLineDash([10, 14]); circle(CAMP.x, CAMP.y, CAMP.r); ctx.stroke(); ctx.setLineDash([]);
   drawTent(205, 720, '#e07a3a'); drawTent(210, 885, '#3a8fe0'); drawTent(410, 862, '#d9c24a');
-  ctx.fillStyle = '#7d858c'; rr(CAMP.x - 60, 670, 120, 30, 6); ctx.fill(); ctx.strokeStyle = '#4f565c'; ctx.lineWidth = 3; ctx.stroke();   // altar
+  ctx.fillStyle = '#7d858c'; rr(CAMP.x - 60, 670, 120, 30, 6); ctx.fill(); ctx.strokeStyle = '#4f565c'; ctx.lineWidth = 3; ctx.stroke();
   for (let i = 0; i < RELIC_COUNT; i++) { const sx = CAMP.x - 48 + i * (96 / Math.max(1, RELIC_COUNT - 1)); if (i < G.delivered) drawRelic(sx, 685, t, false); else { ctx.fillStyle = '#4f565c'; circle(sx, 685, 5); ctx.fill(); } }
-  // Paredes do cofre
   for (const w of WALLS) { ctx.fillStyle = '#7d858c'; ctx.fillRect(w[0], w[1], w[2], w[3]); ctx.strokeStyle = '#4f565c'; ctx.lineWidth = 2; ctx.strokeRect(w[0], w[1], w[2], w[3]); }
   ctx.fillStyle = '#8c8478'; ctx.fillRect(2060, 700, 220, 160); ctx.fillStyle = 'rgba(255,255,255,.06)'; for (let x = 2060; x < 2280; x += 40) ctx.fillRect(x, 700, 1.5, 160);
   drawGates(t);
   for (const f of FIRES) drawFire(f, t);
-  // Relíquias no chão
+  for (const it of G.items) if (vis(it.x, it.y, 40)) drawItem(it, t);
   for (const r of G.relics) if (r.state === 0 && vis(r.x, r.y, 50)) drawRelic(r.x, r.y, t, true);
-  // Animais
-  for (const a of G.animals) if (vis(a.dx, a.dy, 60)) (a.type === 'jaguar' ? drawJaguar : drawSnake)(a, t);
-  // Jogadores (ordenados por Y)
+  for (const a of G.animals) if (vis(a.dx, a.dy, 220)) (a.type === 'jaguar' ? drawJaguar : drawSnake)(a, t);
   const plist = Object.values(G.players).sort((a, b) => a.dy - b.dy);
   for (const p of plist) drawExplorer(p, t);
-  // Árvores (por cima, para dar sensação de copa)
+
+  // Partículas
+  for (const pt of particles) {
+    ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+    ctx.fillStyle = pt.color;
+    circle(pt.x, pt.y, pt.size); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
   for (let pass = 0; pass < 2; pass++) for (const tr of MAP.trees) if (vis(tr.x, tr.y, 50)) drawTree(tr, pass);
 
-  // Noite: escurece o mapa e deixa "buracos" de luz em volta dos jogadores e fogueiras
   const night = nightLevel();
   if (night > 0.01) {
     nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.globalCompositeOperation = 'source-over'; nctx.clearRect(0, 0, nightCv.width, nightCv.height);
@@ -966,19 +1329,36 @@ function render(dt, t) {
       const g = nctx.createRadialGradient(sx, sy, R * 0.15, sx, sy, R); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       nctx.fillStyle = g; nctx.beginPath(); nctx.arc(sx, sy, R, 0, TAU); nctx.fill();
     };
-    for (const p of plist) light(p.dx, p.dy, 175);
+    for (const p of plist) {
+      const hasTorch = p.id === net.myId ? me.torchT > 0 : p.torch > 0;
+      light(p.dx, p.dy, hasTorch ? 310 : 175);
+    }
     for (const f of FIRES) light(f.x, f.y, (f.big ? 300 : 190) + Math.sin(t * 8 + f.x) * 8);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(nightCv, 0, 0);
     setCam();
   }
-  // Nomes e balões por cima de tudo
   for (const p of plist) drawLabel(p, t, now);
 
-  // Joystick virtual
+  // Setas direcionais (acampamento quando carrega relíquia ou aliado pedindo SOS)
+  const mp = G.players[net.myId];
+  if (net.active && G.phase === 'playing' && mp) {
+    if (mp.carry >= 0) drawWaypoint(CAMP.x, CAMP.y, '🏕️', '#ffb82e');
+    for (const p of plist) {
+      if (p.id !== net.myId && p.bubble === '🆘' && now < p.bubbleT) drawWaypoint(p.dx, p.dy, '🆘', '#e63946');
+    }
+  }
+
+  // Flash vermelho ao levar dano
+  if (flashAlpha > 0) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(255,30,20,' + flashAlpha + ')';
+    ctx.fillRect(0, 0, cw, ch);
+  }
+
   if (joy.active) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 3; circle(joy.sx, joy.sy, 50); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.45)'; circle(joy.sx + joy.vx * 50, joy.sy + joy.vy * 50, 22); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; circle(joy.sx, joy.sy, 48); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; circle(joy.sx + joy.vx * 48, joy.sy + joy.vy * 48, 22); ctx.fill();
   }
   drawMini();
 }
@@ -995,9 +1375,6 @@ function drawMini() {
   mctx.strokeStyle = 'rgba(255,255,255,.7)'; mctx.lineWidth = 1.5; mctx.strokeRect((cam.x - cw / 2 / sc) * k, (cam.y - ch / 2 / sc) * k, cw / sc * k, ch / sc * k);
 }
 
-/* =====================================================================
-   🔁 LOOP PRINCIPAL
-   ===================================================================== */
 function smooth(dt) {
   for (const id in G.players) {
     const p = G.players[id];
@@ -1010,18 +1387,30 @@ function smooth(dt) {
     let d = a.dir - a.ddir; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; a.ddir += d * k;
   }
 }
-let last = performance.now(), posAcc = 0, snapAcc = 0, hudAcc = 0;
+let last = performance.now(), posAcc = 0, snapAcc = 0, hudAcc = 0, firePartAcc = 0;
 function loop(nowMs) {
   const dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs; const t = nowMs / 1000;
+  updateParticles(dt);
+
+  // Faíscas nas fogueiras
+  firePartAcc += dt;
+  if (firePartAcc > 0.22) {
+    firePartAcc = 0;
+    for (const f of FIRES) spawnParticles(f.x + (Math.random() - 0.5) * 12, f.y - 6, '#ffb300', 1, 25, 0.7, 2.5);
+  }
+
   if (net.active) {
     updateMe(dt);
     if (net.isHost) {
       hostUpdate(dt);
-      snapAcc += dt; if (snapAcc >= 1 / CONFIG.NET_SNAP_HZ) { snapAcc = 0; broadcast(buildSnapshot()); }
+      snapAcc += dt; if (snapAcc >= 1 / CONFIG.NET_SNAP_HZ && !net.offline) { snapAcc = 0; broadcast(buildSnapshot()); }
     } else {
       posAcc += dt;
-      if (posAcc >= 1 / CONFIG.NET_POS_HZ && me.placed) { posAcc = 0; send(net.conn, { t: 'pos', x: Math.round(me.x), y: Math.round(me.y), dir: Math.round(me.dir * 100) / 100, mv: me.mv }); }
-      if (nowMs - net.lastSnap > 12000) leaveGame('Sem resposta do anfitrião (a aba dele pode ter sido fechada ou minimizada).');
+      if (posAcc >= 1 / CONFIG.NET_POS_HZ && me.placed) {
+        posAcc = 0;
+        send(net.conn, { t: 'pos', x: Math.round(me.x), y: Math.round(me.y), dir: Math.round(me.dir * 100) / 100, mv: me.mv, torch: me.torchT > 0 ? 1 : 0 });
+      }
+      if (nowMs - net.lastSnap > 14000) leaveGame('Sem resposta do líder da sala.');
     }
   } else if (G.animals.length) { for (const a of G.animals) { a.dx = a.x; a.dy = a.y; } }
   smooth(dt);
@@ -1033,5 +1422,3 @@ requestAnimationFrame(loop);
 </script>
 </body>
 </html>
-
-</body></html>
